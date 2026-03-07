@@ -1,0 +1,89 @@
+<!DOCoYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VidyaBot Doubt Solver</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+    <div class="bg-animation"></div>
+    <div class="app-container">
+        <div class="top-row">
+            <header class="glass-header main-header">
+                <div class="logo">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                    <div class="title-container">
+                        <h1>VidyaBot</h1>
+                        <span class="subtitle">Chat + Doubt Solver</span>
+                    </div>
+                </div>
+
+                <div class="streak-board" id="streak-board">
+                    <i class="fa-solid fa-fire text-orange"></i>
+                    <span id="streak-count">0</span> Day Streak!
+                    <div class="questions-today">Questions Today: <span id="q-today-count">0</span>/3</div>
+                </div>
+
+                <div class="header-actions">
+                    <div class="lang-selector">
+                        <i class="fa-solid fa-sliders"></i>
+                        <select id="mode-select" title="Select Mode">
+                            <option value="chat">Chat Mode</option>
+                            <option value="translate">Translate Mode</option>
+                        </select>
+                    </div>
+
+                    <div class="lang-selector">
+                        <i class="fa-solid fa-language"></i>
+                        <select id="language-select" title="Select Chat Language">
+                            <option value="hinglish">Hinglish</option>
+                            <option value="tanglish">Tanglish</option>
+                            <option value="english">English</option>
+                        </select>
+                    </div>
+
+
+
+                    <button id="mistake-btn" class="glass-btn small" title="Analyze Mistake"><i class="fa-solid fa-microscope"></i> Mistake Analyzer</button>
+                    <button id="teacher-mode-btn" class="glass-btn small" title="Teacher Analytics"><i class="fa-solid fa-chalkboard-user"></i></button>
+                    <div class="status"><span class="dot"></span> Online</div>
+                </div>
+            </header>
+        </div>
+
+        <main class="chat-container glass-panel" id="chat-container"></main>
+
+        <div class="input-container glass-panel">
+            <input type="text" id="user-input" placeholder="Type text or question..." autocomplete="off">
+            <button id="send-btn" class="glass-btn main-send" aria-label="Send"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <div class="modal glass-panel" id="mistake-modal">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-wrench"></i> Mistake Analyzer</h3>
+            <button class="close-btn" id="close-mistake" aria-label="Close Mistake Analyzer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p>Paste the wrong answer you wrote in your exam/homework, and I will tell you what went wrong.</p>
+        <textarea id="mistake-input" placeholder="Example: I wrote 'Velocity is speed multiplied by time...'"></textarea>
+        <button id="analyze-btn" class="glass-btn full-width">Analyze My Mistake</button>
+    </div>
+
+    <div class="modal glass-panel" id="teacher-modal">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-chart-line"></i> Teacher Analytics Dashboard</h3>
+            <button class="close-btn" id="close-teacher" aria-label="Close Teacher Dashboard"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p>Top Conceptual Gaps (Most Asked Topics by Class):</p>
+        <div id="teacher-analytics-content" class="analytics-list">Loading...</div>
+    </div>
+
+    <audio id="tts-audio" style="display:none;"></audio>
+
+    <script src="script.js"></script>
+</body>
+</html>
