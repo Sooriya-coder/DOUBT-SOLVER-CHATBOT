@@ -3,3 +3,7 @@ uvicorn
 google-generativeai
 pydantic
 python-dotenv
+json-repair
+gTTS
+sqlalchemy
+openai

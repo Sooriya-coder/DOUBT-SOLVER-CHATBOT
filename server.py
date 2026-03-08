@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from gtts import gTTS
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from openai import OpenAI
 
 from database import Base, Conversation, TeacherAnalytics, User, engine, get_db
 
@@ -45,21 +46,41 @@ def get_model_names() -> list[str]:
     if raw:
         names = [m.strip() for m in raw.split(",") if m.strip()]
         if names:
-            return names
-    return ["gemini-2.0-flash", "gemini-1.5-flash"]
+            # Ensure 'models/' prefix for each
+            return [n if n.startswith("models/") else f"models/{n}" for n in names]
+    return ["models/gemini-2.5-flash", "models/gemini-2.0-flash", "models/gemini-1.5-flash"]
 
 
 def get_models() -> list[tuple[str, genai.GenerativeModel]]:
     key = get_api_key()
     if not key:
         return []
-    genai.configure(api_key=key)
-    return [(name, genai.GenerativeModel(name)) for name in get_model_names()]
+    try:
+        genai.configure(api_key=key)
+        return [(name, genai.GenerativeModel(name)) for name in get_model_names()]
+    except Exception as e:
+        print(f"[VidyaBot] genai.configure failed: {e}")
+        return []
+
+
+def get_openrouter_client():
+    key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if not key:
+        return None
+    return OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=key,
+    )
 
 
 def is_quota_or_rate_error(err: Exception) -> bool:
     msg = str(err).lower()
     return "429" in msg or "quota" in msg or "rate limit" in msg
+
+
+def is_leaked_key_error(err: Exception) -> bool:
+    msg = str(err).lower()
+    return "403" in msg and "leaked" in msg
 
 
 def extract_retry_seconds(err: Exception) -> int:
@@ -77,6 +98,13 @@ def quota_error_text() -> str:
     return (
         "Quota exceeded for current Gemini key/model. "
         "Update `.env` with a valid billed key and/or set `GEMINI_MODELS`, then restart server."
+    )
+
+
+def leaked_key_error_text() -> str:
+    return (
+        "Your API key was reported as leaked and has been disabled by Google. "
+        "Please generate a new API key from Google AI Studio and update your `.env` file."
     )
 
 
@@ -112,6 +140,28 @@ async def generate_chat_with_fallback(system_prompt: str, prompt: str):
                     continue
                 break
 
+    # Fallback to OpenRouter if Gemini fails or is exhausted
+    client = get_openrouter_client()
+    if client:
+        print("[VidyaBot] Attempting OpenRouter fallback...")
+        try:
+            # Using Gemini 2.0 Flash via OpenRouter as a high-quality fallback
+            or_response = client.chat.completions.create(
+                model="google/gemini-2.0-flash-001",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": prompt}
+                ]
+            )
+            # Mock the Gemini response object structure for compatibility
+            class MockResponse:
+                def __init__(self, text):
+                    self.text = text
+            
+            return MockResponse(or_response.choices[0].message.content), "openrouter/gemini-2.0-flash"
+        except Exception as or_e:
+            print(f"[VidyaBot] OpenRouter fallback failed: {or_e}")
+
     raise last_error
 
 
@@ -134,6 +184,22 @@ async def generate_content_with_fallback(prompt: str):
                     await asyncio.sleep(extract_retry_seconds(e))
                     continue
                 break
+
+    # Fallback to OpenRouter for general content
+    client = get_openrouter_client()
+    if client:
+        print("[VidyaBot] Attempting OpenRouter content fallback...")
+        try:
+            or_response = client.chat.completions.create(
+                model="google/gemini-2.0-flash-001",
+                messages=[{"role": "user", "content": prompt}]
+            )
+            class MockResponse:
+                def __init__(self, text):
+                    self.text = text
+            return MockResponse(or_response.choices[0].message.content), "openrouter/gemini-2.0-flash"
+        except Exception as or_e:
+            print(f"[VidyaBot] OpenRouter content fallback failed: {or_e}")
 
     raise last_error
 
@@ -302,6 +368,11 @@ async def chat_endpoint(req: ChatRequest, db: Session = Depends(get_db)):
                 status_code=429,
                 detail=f"{quota_error_text()} Last model: {used_model or 'unknown'}",
             )
+        if is_leaked_key_error(e):
+            raise HTTPException(
+                status_code=403,
+                detail=leaked_key_error_text(),
+            )
         raise HTTPException(status_code=500, detail=f"AI request failed: {str(e)}")
 
 
@@ -346,6 +417,11 @@ Return ONLY raw JSON: {{"explanation": "your detailed encouraging response"}}
             raise HTTPException(
                 status_code=429,
                 detail=f"{quota_error_text()} Last model: {used_model or 'unknown'}",
+            )
+        if is_leaked_key_error(e):
+            raise HTTPException(
+                status_code=403,
+                detail=leaked_key_error_text(),
             )
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -400,6 +476,11 @@ Input text:
             raise HTTPException(
                 status_code=429,
                 detail=f"{quota_error_text()} Last model: {used_model or 'unknown'}",
+            )
+        if is_leaked_key_error(e):
+            raise HTTPException(
+                status_code=403,
+                detail=leaked_key_error_text(),
             )
         raise HTTPException(status_code=500, detail=f"Translation failed: {str(e)}")
 
