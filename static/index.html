@@ -25,7 +25,7 @@
                 <div class="streak-board" id="streak-board">
                     <i class="fa-solid fa-fire text-orange"></i>
                     <span id="streak-count">0</span> Day Streak!
-                    <div class="questions-today">Questions Today: <span id="q-today-count">0</span>/3</div>
+                    <div class="questions-today">Questions Today: <span id="q-today-count">0</span></div>
                 </div>
 
                 <div class="header-actions">
@@ -58,7 +58,11 @@
         <main class="chat-container glass-panel" id="chat-container"></main>
 
         <div class="input-container glass-panel">
+            <div id="mic-visualizer" class="sound-wave" style="display: none;">
+                <span></span><span></span><span></span><span></span><span></span>
+            </div>
             <input type="text" id="user-input" placeholder="Type text or question..." autocomplete="off">
+            <button id="mic-btn" class="glass-btn secondary" aria-label="Microphone"><i class="fa-solid fa-microphone"></i></button>
             <button id="send-btn" class="glass-btn main-send" aria-label="Send"><i class="fa-solid fa-paper-plane"></i></button>
         </div>
     </div>
@@ -80,6 +84,21 @@
         </div>
         <p>Top Conceptual Gaps (Most Asked Topics by Class):</p>
         <div id="teacher-analytics-content" class="analytics-list">Loading...</div>
+    </div>
+
+    <div class="modal glass-panel" id="mic-modal">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-microphone-slash"></i> Mic Troubleshooting</h3>
+            <button class="close-btn" id="close-mic-modal" aria-label="Close Mic Modal"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="mic-diagnostic-content">
+            <p>If your microphone isn't working, check these:</p>
+            <ul>
+                <li><strong>Browser:</strong> Use Chrome, Edge, or Safari.</li>
+                <li><strong>Connection:</strong> Requires <strong>HTTPS</strong> or <strong>localhost</strong>.</li>
+                <li><strong>Permissions:</strong> Look for the camera/mic icon in the address bar.</li>
+            </ul>
+        </div>
     </div>
 
     <audio id="tts-audio" style="display:none;"></audio>

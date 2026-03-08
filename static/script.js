@@ -230,6 +230,172 @@ async function sendMessage() {
     }
 }
 
+// ---- Speech Recognition ----
+const micBtn = document.getElementById('mic-btn');
+let recognition;
+let isRecording = false;
+let audioContext;
+let analyser;
+let micSource;
+let animationFrame;
+
+function updateVisualizer() {
+    if (!isRecording || !analyser) return;
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(dataArray);
+    
+    const visualizer = document.getElementById('mic-visualizer');
+    if (visualizer) {
+        const spans = visualizer.querySelectorAll('span');
+        for (let i = 0; i < spans.length; i++) {
+            // Pick a few frequency bins
+            const idx = Math.floor(i * (dataArray.length / spans.length));
+            const value = dataArray[idx];
+            const height = Math.max(5, (value / 255) * 40);
+            spans[i].style.height = `${height}px`;
+            spans[i].style.opacity = 0.5 + (value / 255) * 0.5;
+        }
+    }
+    animationFrame = requestAnimationFrame(updateVisualizer);
+}
+
+async function startAudioVisualization() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioContext.createAnalyser();
+        micSource = audioContext.createMediaStreamSource(stream);
+        micSource.connect(analyser);
+        analyser.fftSize = 64;
+        updateVisualizer();
+    } catch (err) {
+        console.error('Audio visualization error:', err);
+    }
+}
+
+function stopAudioVisualization() {
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    if (audioContext) audioContext.close();
+    analyser = null;
+    audioContext = null;
+    const visualizer = document.getElementById('mic-visualizer');
+    if (visualizer) {
+        visualizer.querySelectorAll('span').forEach(s => s.style.height = '10px');
+    }
+}
+
+function checkMicSupport() {
+    const isSupported = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
+    const isSecure = window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    
+    if (!isSupported) {
+        console.warn('Speech recognition not supported in this browser.');
+        if (micBtn) {
+            micBtn.title = "Voice input not supported in this browser.";
+            micBtn.style.opacity = '0.5';
+            micBtn.onclick = () => appendMessage('bot', '❌ Voice input not supported in this browser.', false);
+        }
+        return false;
+    }
+    
+    if (!isSecure) {
+        console.warn('Speech recognition requires a secure context (HTTPS or localhost).');
+        if (micBtn) {
+            micBtn.title = "Microphone requires HTTPS or localhost";
+            micBtn.style.opacity = '0.5';
+            micBtn.onclick = () => appendMessage('bot', '⚠️ Microphone requires a secure connection (HTTPS) to work.', false);
+        }
+        return false;
+    }
+    
+    return true;
+}
+
+if (checkMicSupport()) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    
+    // Set language based on selection
+    function getSpeechLang() {
+        const langMap = {
+            'hinglish': 'hi-IN',
+            'tanglish': 'ta-IN',
+            'english': 'en-US'
+        };
+        return langMap[getLang()] || 'en-US';
+    }
+
+    recognition.onstart = () => {
+        isRecording = true;
+        micBtn.classList.add('recording');
+        micBtn.innerHTML = '<i class="fa-solid fa-microphone-lines"></i>';
+        userInput.placeholder = "Listening...";
+        if (document.getElementById('mic-visualizer')) {
+            document.getElementById('mic-visualizer').style.display = 'flex';
+        }
+        startAudioVisualization();
+    };
+
+    recognition.onend = () => {
+        isRecording = false;
+        micBtn.classList.remove('recording');
+        micBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+        userInput.placeholder = getMode() === 'translate' ? 'Type text to translate...' : 'Type your Science/Math doubt...';
+        if (document.getElementById('mic-visualizer')) {
+            document.getElementById('mic-visualizer').style.display = 'none';
+        }
+        stopAudioVisualization();
+    };
+
+    recognition.onresult = (event) => {
+        let finalTranscript = '';
+        let interimTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+            if (event.results[i].isFinal) {
+                finalTranscript += event.results[i][0].transcript;
+            } else {
+                interimTranscript += event.results[i][0].transcript;
+            }
+        }
+        userInput.value = finalTranscript || interimTranscript;
+    };
+
+    recognition.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
+        if (event.error === 'not-allowed') {
+            appendMessage('bot', '⚠️ Microphone access denied. Check your browser settings and the camera/mic icon in the address bar.', false);
+        } else if (event.error === 'network') {
+            appendMessage('bot', '⚠️ Network error during speech recognition. Please check your connection.', false);
+        } else if (event.error === 'no-speech') {
+            appendMessage('bot', '⚠️ No speech detected. Please try again.', false);
+        } else {
+            appendMessage('bot', `⚠️ Microphone Error: ${event.error}. Click the mic icon for troubleshooting tips.`, false);
+        }
+    };
+
+    micBtn.onclick = () => {
+        try {
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                recognition.lang = getSpeechLang();
+                recognition.start();
+            }
+        } catch (err) {
+            console.error('Speech start error:', err);
+            // If it already started or another error, show diagnostic
+            micModal.classList.add('active');
+        }
+    };
+}
+
+// Modal Handlers
+const micModal = document.getElementById('mic-modal');
+const closeMicModal = document.getElementById('close-mic-modal');
+if (closeMicModal) closeMicModal.onclick = () => micModal.classList.remove('active');
+
 sendBtn.addEventListener('click', sendMessage);
 userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
 

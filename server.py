@@ -48,7 +48,7 @@ def get_model_names() -> list[str]:
         if names:
             # Ensure 'models/' prefix for each
             return [n if n.startswith("models/") else f"models/{n}" for n in names]
-    return ["models/gemini-2.5-flash", "models/gemini-2.0-flash", "models/gemini-1.5-flash"]
+    return ["models/gemini-2.0-flash", "models/gemini-1.5-flash"]
 
 
 def get_models() -> list[tuple[str, genai.GenerativeModel]]:
@@ -115,6 +115,7 @@ async def generate_chat_with_fallback(system_prompt: str, prompt: str):
 
     last_error = None
     for model_name, model in models:
+        stop_gemini = False
         for attempt in range(2):
             try:
                 # Ensure model name is clean for logging
@@ -135,10 +136,15 @@ async def generate_chat_with_fallback(system_prompt: str, prompt: str):
             except Exception as e:
                 last_error = e
                 print(f"[VidyaBot] Model {model_name} failed (Attempt {attempt+1}): {e}")
-                if is_quota_or_rate_error(e) and attempt == 0:
+                if is_quota_or_rate_error(e):
+                    stop_gemini = True
+                    break
+                if attempt == 0:
                     await asyncio.sleep(extract_retry_seconds(e))
                     continue
                 break
+        if stop_gemini:
+            break
 
     # Fallback to OpenRouter if Gemini fails or is exhausted
     client = get_openrouter_client()
@@ -172,6 +178,7 @@ async def generate_content_with_fallback(prompt: str):
 
     last_error = None
     for model_name, model in models:
+        stop_gemini = False
         for attempt in range(2):
             try:
                 clean_name = model_name.replace("models/", "")
@@ -180,10 +187,15 @@ async def generate_content_with_fallback(prompt: str):
             except Exception as e:
                 last_error = e
                 print(f"[VidyaBot] Model {model_name} failed (Attempt {attempt+1}): {e}")
-                if is_quota_or_rate_error(e) and attempt == 0:
+                if is_quota_or_rate_error(e):
+                    stop_gemini = True
+                    break
+                if attempt == 0:
                     await asyncio.sleep(extract_retry_seconds(e))
                     continue
                 break
+        if stop_gemini:
+            break
 
     # Fallback to OpenRouter for general content
     client = get_openrouter_client()
